@@ -4,26 +4,26 @@
   "version": "${version}",
 
   "name": "${name}",
-  "description": "Template for my fabric mods",
+  "description": "Multiplex HTTP requests on the Minecraft server port",
   "authors": [
     "Fallen_Breath"
   ],
   "contact": {
-    "homepage": "https://modrinth.com",
-    "sources": "https://github.com/Fallen-Breath/fabric-mod-template"
+    "sources": "https://github.com/Fallen-Breath/mc-http-mux",
+    "issues": "https://github.com/Fallen-Breath/mc-http-mux/issues"
   },
   "license": "LGPL-3.0",
 
   "icon": "icon.png",
 
-  "environment": "*",
+  "environment": "server",
   "entrypoints": {
     "main": [
-      "me.fallenbreath.template_mod.TemplateMod"
+      "me.fallenbreath.httpmux.HttpMuxMod"
     ]
   },
   "mixins": [
-    "template_mod.mixins.json"
+    "httpmux.mixins.json"
   ],
 
   "depends": {
