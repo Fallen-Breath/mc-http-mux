@@ -28,7 +28,7 @@ dependencies {
 For example, for Minecraft `1.21.10` on Fabric:
 
 ```groovy
-modImplementation "me.fallenbreath:http-mux:0.2.0-mc1.21.10-fabric"
+modImplementation "me.fallenbreath:http-mux:0.3.0-mc1.21.10-fabric"
 ```
 
 ## Supported Versions
