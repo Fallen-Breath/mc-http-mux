@@ -24,9 +24,9 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.metadata.ModMetadata;
 
-//#if MC >= 1.18.2
-import com.mojang.logging.LogUtils;
+//#if MC >= 1.18
 import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 //#else
 //$$ import org.apache.logging.log4j.LogManager;
 //$$ import org.apache.logging.log4j.Logger;
@@ -35,8 +35,8 @@ import org.slf4j.Logger;
 public class HttpMuxMod implements ModInitializer
 {
 	public static final Logger LOGGER =
-			//#if MC >= 11802
-			LogUtils.getLogger();
+			//#if MC >= 1.18
+			LoggerFactory.getLogger(HttpMuxMod.class);
 			//#else
 			//$$ LogManager.getLogger();
 			//#endif
