@@ -1,8 +1,11 @@
+import com.replaymod.gradle.preprocess.Node
+import groovy.json.JsonSlurper
+
 plugins {
 	id 'maven-publish'
 	id 'com.github.hierynomus.license' version '0.16.1' apply false
+	id 'dev.architectury.loom' version '1.17-SNAPSHOT' apply false
 	id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT' apply false
-	id 'net.fabricmc.fabric-loom-remap' version '1.19-SNAPSHOT' apply false
 
 	// https://github.com/ReplayMod/preprocessor
 	// https://github.com/Fallen-Breath/preprocessor
@@ -12,27 +15,43 @@ plugins {
 	id 'me.fallenbreath.yamlang' version '1.5.0' apply false
 }
 
+def linkNode(Node src, Node dst) {
+	def mappingFile = rootProject.file("versions/mapping-${src.project}-${dst.project}.txt")
+	src.link(dst, mappingFile.isFile() ? mappingFile : null)
+}
+
 preprocess {
 	strictExtraMappings = false
 
-	def mc115   = createNode('1.15.2', 1_15_02, '')
-	def mc1182  = createNode('1.18.2', 1_18_02, '')
-	def mc1192  = createNode('1.19.2', 1_19_02, '')
-	def mc1194  = createNode('1.19.4', 1_19_04, '')
-	def mc1202  = createNode('1.20.2', 1_20_02, '')
-	def mc1214  = createNode('1.21.4', 1_21_04, '')
-	def mc1215  = createNode('1.21.5', 1_21_05, '')
-	def mc12110 = createNode('1.21.10', 1_21_10, '')
-	def mc2601  = createNode('26.1.2', 26_01_02, null)
+	def settings = new JsonSlurper().parseText(file('settings.json').text)
+	def all_versions = new ArrayList<>(settings.versions)
+	Map<String, Node> all_nodes = [:]
 
-	mc115.link(mc1182, null)
-	mc1182.link(mc1192, null)
-	mc1192.link(mc1194, null)
-	mc1194.link(mc1202, null)
-	mc1202.link(mc1214, null)
-	mc1214.link(mc1215, null)
-	mc1215.link(mc12110, null)
-	mc12110.link(mc2601, null)
+	for (String version : all_versions) {
+		String[] versionParts = version.split("-")[0].split("\\.")
+		if (versionParts.size() == 2) {
+			versionParts = [versionParts[0], versionParts[1], "0"]
+		}
+		int versionId = Integer.parseInt(versionParts[0]) * 10000 + Integer.parseInt(versionParts[1]) * 100 + Integer.parseInt(versionParts[2])
+		boolean unobfuscated = versionId >= 26_00_00
+		all_nodes[version] = createNode(version, versionId, unobfuscated ? null : '')
+	}
+
+	Node prev_fabric_node = null
+	for (String version : all_versions) {
+		def (mc_version, mod_brand) = version.split("-")
+		def node = all_nodes[version]
+		switch (mod_brand) {
+			case ["fabric", "merged"]:
+				if (prev_fabric_node != null) {
+					linkNode(prev_fabric_node, all_nodes[version])
+				}
+				prev_fabric_node = node
+				break
+			default:
+				linkNode(all_nodes["${mc_version}-fabric"], all_nodes[version])
+		}
+	}
 
 	// See https://github.com/Fallen-Breath/fabric-mod-template/blob/1d72d77a1c5ce0bf060c2501270298a12adab679/build.gradle#L55-L63
 	for (final def node in getNodes()) {

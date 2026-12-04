@@ -20,10 +20,6 @@
 
 package me.fallenbreath.httpmux;
 
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.metadata.ModMetadata;
-
 //#if MC >= 1.18
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,7 +28,9 @@ import org.slf4j.LoggerFactory;
 //$$ import org.apache.logging.log4j.Logger;
 //#endif
 
-public class HttpMuxMod implements ModInitializer
+@net.minecraftforge.fml.common.Mod(HttpMuxMod.MOD_ID)
+@net.neoforged.fml.common.Mod(HttpMuxMod.MOD_ID)
+public class HttpMuxMod
 {
 	public static final Logger LOGGER =
 			//#if MC >= 1.18
@@ -42,14 +40,4 @@ public class HttpMuxMod implements ModInitializer
 			//#endif
 
 	public static final String MOD_ID = "httpmux";
-	public static String MOD_VERSION = "unknown";
-	public static String MOD_NAME = "unknown";
-
-	@Override
-	public void onInitialize()
-	{
-		ModMetadata metadata = FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow(RuntimeException::new).getMetadata();
-		MOD_NAME = metadata.getName();
-		MOD_VERSION = metadata.getVersion().getFriendlyString();
-	}
 }

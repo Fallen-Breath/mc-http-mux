@@ -3,9 +3,23 @@ final boolean unobfuscated = mcVersion >= 26_00_00
 
 apply plugin: 'maven-publish'
 apply plugin: 'com.github.hierynomus.license'
-apply plugin: unobfuscated ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+apply plugin: unobfuscated ? 'net.fabricmc.fabric-loom' : 'dev.architectury.loom'
 apply plugin: 'com.replaymod.preprocess'
 apply plugin: 'me.fallenbreath.yamlang'
+
+def mod_brand = project.name.split('-').last()
+assert (loom.platform.get() as String).toLowerCase() == (mod_brand == 'merged' ? 'fabric' : mod_brand)
+assert mod_brand in ['fabric', 'forge', 'neoforge', 'merged']
+assert (mod_brand == 'merged') == unobfuscated  // that's the current workaround
+
+preprocess {
+	vars.put("MC", mcVersion)
+	vars.put("FABRIC", mod_brand in ['fabric', 'merged'] ? 1 : 0)
+	vars.put("FORGE", mod_brand == 'forge' ? 1 : 0)
+	vars.put("NEOFORGE", mod_brand == 'neoforge' ? 1 : 0)
+	vars.put("FORGE_LIKE", mod_brand in ['forge', 'neoforge'] ? 1 : 0)
+	vars.put("MERGED", mod_brand == 'merged' ? 1 : 0)
+}
 
 repositories {
 	maven {
@@ -19,6 +33,9 @@ repositories {
 	maven {
 		url = 'https://maven.fallenbreath.me/releases'
 		content { includeGroup('me.fallenbreath') }
+	}
+	maven {
+		url = 'https://maven.neoforged.net/releases'
 	}
 }
 
@@ -58,19 +75,43 @@ dependencies {
 			}
 		}
 	}
-	autoImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	if (mod_brand in ['fabric', 'merged']) {
+		autoImplementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
+	} else if (mod_brand == 'forge') {
+		forge "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}"
+	} else if (mod_brand == 'neoforge') {
+		neoForge "net.neoforged:neoforge:${project.neoforge_version}"
+	}
+	compileOnly 'me.fallenbreath:blacksmith-stubs:0.1.0'
 
 	// runtime mods
-	autoLocalRuntime "me.fallenbreath:mixin-auditor:0.3.0-${unobfuscated ? 'u' : 'o'}"
+//	if (mcVersion < 11904 && mod_brand == 'fabric') {
+//		autoRuntimeOnly(mcVersion < 11900 ? "com.github.astei:lazydfu:0.1.2" : "com.github.Fallen-Breath:lazydfu:a7cfc44c0c")
+//	}
+	if (mod_brand in ['fabric', 'merged']) {
+		autoLocalRuntime "me.fallenbreath:mixin-auditor:0.3.0-${unobfuscated ? 'u' : 'o'}"
+	}
 
 	// dependencies
+//	include(modImplementation("me.fallenbreath:conditional-mixin-${mod_brand}:${project.conditionalmixin_version}"))
+//	if (mod_brand == 'forge') {
+//		compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${project.mixinextras_version}"))
+//	}
+//	include(annotationProcessor(implementation("io.github.llamalad7:mixinextras-${mod_brand}:${project.mixinextras_version}")))
 	if (nettyVersion != null) {
 		include(api("io.netty:netty-codec-http:${nettyVersion}") {
 			transitive = false
 		})
+		if (mod_brand == 'forge') {
+			forgeRuntimeLibrary("io.netty:netty-codec-http:${nettyVersion}") {
+				transitive = false
+			}
+		}
 	}
 }
 
+String MOD_ICON_PATH = 'icon.png'
 String MIXIN_CONFIG_PATH = 'httpmux.mixins.json'
 String LANG_DIR = 'assets/httpmux/lang'
 JavaVersion JAVA_COMPATIBILITY
@@ -87,6 +128,16 @@ if (mcVersion >= 260000) {
 }
 JavaVersion MIXIN_COMPATIBILITY_LEVEL = JAVA_COMPATIBILITY
 
+// Forge 1.20.6 bundles Mixin 0.8.5, which does not recognize JAVA_21
+if (mod_brand == 'forge' && mcVersion == 12006) {
+	MIXIN_COMPATIBILITY_LEVEL = JavaVersion.VERSION_17
+}
+
+// FIXME: forge (at least 26.1.2-64.0.1) for mc26.1 does not recognize mixin compatibility level JAVA_25 yet
+if (MIXIN_COMPATIBILITY_LEVEL >= JavaVersion.VERSION_25) {
+	MIXIN_COMPATIBILITY_LEVEL = JavaVersion.VERSION_21
+}
+
 loom {
 	def commonVmArgs = ['-Dmixin.debug.export=true', '-Dmixin.debug.countInjections=true']
 	runConfigs.configureEach {
@@ -95,17 +146,26 @@ loom {
 		runDir '../../run'
 		vmArgs commonVmArgs
 	}
-	runs {
-		def auditVmArgs = [*commonVmArgs, '-DmixinAuditor.audit=true']
-		serverMixinAudit {
-			server()
-			vmArgs auditVmArgs
-			ideConfigGenerated false
+
+	if (mod_brand in ['fabric', 'merged']) {
+		runs {
+			def auditVmArgs = [*commonVmArgs, '-DmixinAuditor.audit=true']
+			serverMixinAudit {
+				server()
+				vmArgs auditVmArgs
+				ideConfigGenerated false
+			}
+			clientMixinAudit {
+				client()
+				vmArgs auditVmArgs
+				ideConfigGenerated false
+			}
 		}
-		clientMixinAudit {
-			client()
-			vmArgs auditVmArgs
-			ideConfigGenerated false
+	}
+
+	if (mod_brand == 'forge') {
+		forge {
+			mixinConfigs = [MIXIN_CONFIG_PATH]
 		}
 	}
 }
@@ -136,41 +196,90 @@ String fullModVersion = project.mod_version + modVersionSuffix
 String fullProjectVersion, fullArtifactVersion
 
 // Example version values:
-//   project.mod_version     1.0.3                      (the base mod version)
-//   modVersionSuffix        +build.88                  (use github action build number if possible)
+//   project.mod_version     1.0.3                             (the base mod version)
+//   modVersionSuffix        +build.88                         (use github action build number if possible)
 //   artifactVersionSuffix   -SNAPSHOT
-//   fullModVersion          1.0.3+build.88             (the actual mod version to use in the mod)
-//   fullProjectVersion      v1.0.3-mc1.15.2+build.88   (in build output jar name)
-//   fullArtifactVersion     1.0.3-mc1.15.2-SNAPSHOT    (maven artifact version)
+//   fullModVersion          1.0.3+build.88                    (the actual mod version to use in the mod)
+//   fullProjectVersion      v1.0.3-mc1.15.2-fabric+build.88   (in build output jar name)
+//   fullArtifactVersion     1.0.3-mc1.15.2-fabric-SNAPSHOT    (maven artifact version)
 
 group = project.maven_group
+def modBrandSuffix = mod_brand == 'merged' ? '' : '-' + mod_brand
 if (System.getenv("JITPACK") == "true") {
 	// move mc version into archivesBaseName, so jitpack will be able to organize archives from multiple subprojects correctly
-	base.archivesName = project.archives_base_name + '-mc' + project.minecraft_version
+	base.archivesName = project.archives_base_name + '-mc' + project.minecraft_version + modBrandSuffix
 	fullProjectVersion = 'v' + project.mod_version + modVersionSuffix
 	fullArtifactVersion = artifactVersion + artifactVersionSuffix
 } else {
 	base.archivesName = project.archives_base_name
-	fullProjectVersion = 'v' + project.mod_version + '-mc' + project.minecraft_version + modVersionSuffix
-	fullArtifactVersion = artifactVersion + '-mc' + project.minecraft_version + artifactVersionSuffix
+	fullProjectVersion = 'v' + project.mod_version + '-mc' + project.minecraft_version + modBrandSuffix + modVersionSuffix
+	fullArtifactVersion = artifactVersion + '-mc' + project.minecraft_version + modBrandSuffix + artifactVersionSuffix
 }
 version = fullProjectVersion
 
 // See https://youtrack.jetbrains.com/issue/IDEA-296490
 // if IDEA complains about "Cannot resolve resource filtering of MatchingCopyAction" and you want to know why
 processResources {
-	def modProperties = [
-			"id"                  : project.mod_id,
-			"name"                : project.mod_name,
-			"version"             : fullModVersion,
-			"minecraft_dependency": project.minecraft_dependency,
-	]
-	inputs.properties(modProperties)
-
-	filesMatching("fabric.mod.json") {
-		expand modProperties
+	Set<String> good_files = [] as Set
+	Map<String, String> all_files = [:]  // path -> brand
+	[
+			'fabric'  : ['fabric.mod.json'],
+			'forge'   : ['META-INF', 'META-INF/mods.toml', 'pack.mcmeta'],
+			'neoforge': ['META-INF', 'META-INF/neoforge.mods.toml', 'pack.mcmeta'],
+	].forEach { brand, paths ->
+		paths.forEach { path ->
+			all_files[path] = brand
+		}
+		if (brand == mod_brand) {
+			good_files.addAll(paths)
+		}
 	}
 
+	if (mod_brand == 'merged') {
+		def modProperties = [
+				"id"     : project.mod_id,
+				"name"   : project.mod_name,
+				"version": fullModVersion,
+		]
+		def fabricModProperties = modProperties + [
+				"minecraft_dependency": project.fabric_minecraft_dependency,
+		]
+		def forgeLikeModProperties = modProperties + [
+				"minecraft_dependency": project.forge_minecraft_dependency,
+		]
+		inputs.properties(modProperties)
+		inputs.properties([
+				fabricModProperties   : fabricModProperties,
+				forgeLikeModProperties: forgeLikeModProperties,
+		])
+
+		all_files.forEach { path, brand ->
+			filesMatching(path) {
+				expand (brand == 'fabric' ? fabricModProperties : forgeLikeModProperties)
+			}
+		}
+
+	} else {
+		def modProperties = [
+				"id"                  : project.mod_id,
+				"name"                : project.mod_name,
+				"version"             : fullModVersion,
+				"minecraft_dependency": project.minecraft_dependency,
+		]
+		inputs.properties(modProperties)
+
+		all_files.forEach { path, _ ->
+			if (good_files.contains(path)) {
+				filesMatching(path) {
+					expand modProperties
+				}
+			} else {
+				exclude path
+			}
+		}
+	}
+
+	inputs.property 'mixinCompatibilityLevel', MIXIN_COMPATIBILITY_LEVEL
 	filesMatching(MIXIN_CONFIG_PATH) {
 		filter { s -> s.replace('{{COMPATIBILITY_LEVEL}}', "JAVA_${MIXIN_COMPATIBILITY_LEVEL.ordinal() + 1}") }
 	}
@@ -208,6 +317,11 @@ jar {
 	inputs.property "archives_base_name", project.archives_base_name
 	from(rootProject.file('LICENSE')) {
 		rename { "${it}_${inputs.properties.archives_base_name}" }
+	}
+	if (mod_brand == 'merged') {
+		manifest {
+			attributes 'MixinConfigs': MIXIN_CONFIG_PATH  // forge needs this, and it doesn't hurt fabric
+		}
 	}
 }
 
@@ -260,6 +374,7 @@ publishing {
 	repositories {
 		// mavenLocal()
 
+		// [FEATURE] FALLENS_MAVEN
 		maven {
 			url = fullArtifactVersion.endsWith("SNAPSHOT") ? "https://maven.fallenbreath.me/snapshots" : "https://maven.fallenbreath.me/releases"
 			credentials(PasswordCredentials) {

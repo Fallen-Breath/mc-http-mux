@@ -1,0 +1,25 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "LGPLv3"
+issueTrackerURL = "https://github.com/Fallen-Breath/mc-http-mux/issues"
+
+[[mods]]
+modId = "${id}"
+version = "${version}"
+displayName = "${name}"
+displayURL = "https://github.com/Fallen-Breath/mc-http-mux"
+authors = "Fallen_Breath"
+description = '''
+Multiplex HTTP requests on the Minecraft server port
+'''
+logoFile = "icon.png"
+
+[[dependencies."${id}"]]
+modId = "minecraft"
+mandatory = true
+versionRange = "${minecraft_dependency}"
+ordering = "NONE"
+side = "BOTH"
+
+[[mixins]]
+config = "${id}.mixins.json"

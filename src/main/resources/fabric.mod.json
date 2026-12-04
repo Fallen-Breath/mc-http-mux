@@ -17,11 +17,6 @@
   "icon": "icon.png",
 
   "environment": "server",
-  "entrypoints": {
-    "main": [
-      "me.fallenbreath.httpmux.HttpMuxMod"
-    ]
-  },
   "mixins": [
     "httpmux.mixins.json"
   ],

@@ -7,16 +7,48 @@ Multiplex HTTP requests on the Minecraft server port
 
 It's a server-side library mod that provides APIs for other mods to serve HTTP requests on the same port as the Minecraft server
 
-It requires Fabric Loader `>=0.11.4` only
+It requires no extra dependency and supports Fabric, Forge and NeoForge platforms
 
-| HTTP Mux artifact suffix | Minecraft versions |
-| ------------------------ | ------------------ |
-| `-mc1.15.2` | [1.14, 1.18) |
-| `-mc1.18.2` | [1.18, 1.19) |
-| `-mc1.19.2` | [1.19, 1.19.3) |
-| `-mc1.19.4` | [1.19.3, 1.20.2) |
-| `-mc1.20.2` | [1.20.2, 1.21.4) |
-| `-mc1.21.4` | 1.21.4 |
-| `-mc1.21.5` | [1.21.5, 1.21.9) |
-| `-mc1.21.10` | [1.21.9, 1.22) |
-| `-mc26.1.2` | 26.1 and later |
+## Usage
+
+Add the Maven repository and dependency in your `build.gradle`:
+
+```groovy
+repositories {
+    maven {
+        url = "https://maven.fallenbreath.me/releases"
+    }
+}
+
+dependencies {
+    modImplementation "me.fallenbreath:http-mux:<version>-mc<mcVersion>-<platform>"
+}
+```
+
+For example, for Minecraft `1.21.10` on Fabric:
+
+```groovy
+modImplementation "me.fallenbreath:http-mux:0.2.0-mc1.21.10-fabric"
+```
+
+## Supported Versions
+
+Artifact version suffix: `-mc<mcVersion>-<platform>` for MC `< 26.1`, or the universal `-mc26.1.2` for MC `>= 26.1`
+
+| mcVersion | fabric | forge | neoforge |
+| --------- | ------ | ----- | -------- |
+| `1.14.4` | `[1.14, 1.15)` | - | - |
+| `1.15.2` | `[1.15, 1.16)` | `1.15.2` | - |
+| `1.16.5` | `[1.16, 1.17)` | `[1.16.1, 1.17)` | - |
+| `1.17.1` | `[1.17, 1.18)` | `[1.17, 1.17.1]` | - |
+| `1.18.2` | `[1.18, 1.19)` | `[1.18, 1.19)` | - |
+| `1.19.2` | `[1.19, 1.19.3)` | `[1.19, 1.19.3)` | - |
+| `1.19.4` | `[1.19.3, 1.20)` | `[1.19.3, 1.20)` | - |
+| `1.20.1` | `[1.20, 1.20.2)` | `[1.20, 1.20.2)` | - |
+| `1.20.2` | `[1.20.2, 1.20.5)` | `[1.20.2, 1.20.5)` | - |
+| `1.20.6` | `[1.20.5, 1.21)` | `1.20.6` | `[1.20.5, 1.21)` |
+| `1.21.3` | `[1.21, 1.21.4)` | `[1.21, 1.21.4)` | `[1.21, 1.21.4)` |
+| `1.21.4` | `1.21.4` | `1.21.4` | `1.21.4` |
+| `1.21.5` | `[1.21.5, 1.21.9)` | `[1.21.5, 1.21.9)` | `[1.21.5, 1.21.9)` |
+| `1.21.10` | `[1.21.9, 1.22)` | `[1.21.9, 1.22)` | `[1.21.9, 1.22)` |
+| `26.1.2` | `>= 26.1` | `>= 26.1` | `>= 26.1` |
