@@ -22,6 +22,17 @@ repositories {
 	}
 }
 
+def nettyVersions = [
+		12109: null,  // Minecraft includes netty-codec-http since 1.21.9
+		12105: '4.1.118.Final',
+		12104: '4.1.115.Final',
+		12002: '4.1.97.Final',
+		11903: '4.1.82.Final',
+		11900: '4.1.77.Final',
+]
+// Older Minecraft versions provide the HTTP codec through netty-all.
+String nettyVersion = nettyVersions.find { mcVersion >= it.key }?.value
+
 dependencies {
 	def processDependency = { dep ->
 		// https://github.com/FabricMC/fabric-loader/issues/783
@@ -50,29 +61,14 @@ dependencies {
 	autoImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
 	// runtime mods
-//	if (mcVersion < 11904) {
-//		autoRuntimeOnly(mcVersion < 11900 ? "com.github.astei:lazydfu:0.1.2" : "com.github.Fallen-Breath:lazydfu:a7cfc44c0c")
-//	}
 	autoLocalRuntime "me.fallenbreath:mixin-auditor:0.3.0-${unobfuscated ? 'u' : 'o'}"
 
 	// dependencies
-//	def fabricApiModules = []
-//	if (mcVersion >= 12105) {  // "fabric-resource-loader-v0" dependency since fabric api 0.117.0 (25w07a, mc1.21.5 snapshot)
-//		fabricApiModules.add("fabric-api-base")
-//	}
-//	if (mcVersion < 12111) {  // "fabric-resource-loader" is fully moved from v0 to v1 since fabric api 0.139.3 (1.21.11-pre4)
-//		fabricApiModules.add("fabric-resource-loader-v0")
-//	}
-//	if (mcVersion >= 12109) {  // "fabric-resource-loader-v0" dependency since fabric api 0.133.11 (1.21.9-rc1)
-//		fabricApiModules.add("fabric-resource-loader-v1")
-//	}
-//	fabricApiModules.forEach {
-//		include(autoImplementation(fabricApi.module(it, project.fabric_api_version)))
-//	}
-//	include(autoImplementation("me.fallenbreath:conditional-mixin-fabric:${project.conditionalmixin_version}"))
-//	if (mcVersion < 12005) {
-//		include("io.github.llamalad7:mixinextras-fabric:${project.mixinextras_version}")
-//	}
+	if (nettyVersion != null) {
+		include(api("io.netty:netty-codec-http:${nettyVersion}") {
+			transitive = false
+		})
+	}
 }
 
 String MIXIN_CONFIG_PATH = 'httpmux.mixins.json'

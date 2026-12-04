@@ -4,6 +4,8 @@
   "package": "me.fallenbreath.httpmux.mixins",
   "compatibilityLevel": "{{COMPATIBILITY_LEVEL}}",
   "mixins": [
+    "ServerConnectionListenerChannelInitializerAccessor",
+    "ServerConnectionListenerMixin"
   ],
   "client": [
   ],
