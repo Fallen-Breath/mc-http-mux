@@ -5,4 +5,6 @@
 
 Multiplex HTTP requests on the Minecraft server port
 
-It's a server-side mod that requires fabric loader `>=0.11.4` only
+It's a server-side library mod that provides APIs for other mods to serve HTTP requests on the same port as the Minecraft server
+
+It requires Fabric Loader `>=0.11.4` only
