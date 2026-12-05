@@ -62,7 +62,18 @@ public class HttpConnectionHandler extends SimpleChannelInboundHandler<FullHttpR
 
 		response.headers().set(HttpHeaderNames.DATE, new Date());
 		response.headers().remove(HttpHeaderNames.TRANSFER_ENCODING);
-		response.headers().set(HttpHeaderNames.CONTENT_LENGTH, response.content().readableBytes());
+		int status = response.status().code();
+		boolean forbidsContentLength = (status >= 100 && status < 200)
+				|| status == 204
+				|| (HttpMethod.CONNECT.equals(request.method()) && status >= 200 && status < 300);
+		if (forbidsContentLength)
+		{
+			response.headers().remove(HttpHeaderNames.CONTENT_LENGTH);
+		}
+		else if (!HttpMethod.HEAD.equals(request.method()) && status != 304)
+		{
+			response.headers().set(HttpHeaderNames.CONTENT_LENGTH, response.content().readableBytes());
+		}
 		response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
 		ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
 	}
