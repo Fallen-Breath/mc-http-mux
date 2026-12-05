@@ -27,8 +27,8 @@ public class HttpMux
 	/**
 	 * Register an {@link HttpHandler} for incoming HTTP requests.
 	 * <p>
-	 * Call this during mod initialization. Handlers are tested in registration order,
-	 * and the first match handles the request.
+	 * Call this during mod initialization. Handlers are tried in registration order,
+	 * and the first one to return a response handles the request.
 	 *
 	 * @param modId   The mod ID of the caller
 	 * @param handler The HTTP handler to register

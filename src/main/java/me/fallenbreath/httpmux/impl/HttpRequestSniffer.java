@@ -31,6 +31,7 @@ import me.fallenbreath.httpmux.HttpMuxMod;
 import me.fallenbreath.httpmux.impl.HandlerRegistry.Registration;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -102,15 +103,15 @@ public class HttpRequestSniffer extends ByteToMessageDecoder
 		}
 
 		Matcher line = REQUEST_FIRST_LINE.matcher(input.toString(start, lf - start, StandardCharsets.US_ASCII));
-		Registration selected = line.matches() ? HandlerRegistry.findHandler(line.group(1), line.group(2)) : null;
-		if (selected == null)
+		List<Registration> candidates = line.matches() ? HandlerRegistry.findCandidates(line.group(1), line.group(2)) : Collections.emptyList();
+		if (candidates.isEmpty())
 		{
 			this.restorer.restore(ctx);
 			return;
 		}
 
 		// Case 3: It's what we what
-		this.setupForHttp(ctx, selected);
+		this.setupForHttp(ctx, candidates);
 	}
 
 	@Override
@@ -120,7 +121,7 @@ public class HttpRequestSniffer extends ByteToMessageDecoder
 		ctx.close();
 	}
 
-	private void setupForHttp(ChannelHandlerContext ctx, Registration selected)
+	private void setupForHttp(ChannelHandlerContext ctx, List<Registration> candidates)
 	{
 		ctx.pipeline().remove(HttpMuxChannelInitializer.SNIFFER_TIMEOUT);
 		ctx.pipeline().addLast(new ReadTimeoutHandler(10));
@@ -132,7 +133,7 @@ public class HttpRequestSniffer extends ByteToMessageDecoder
 		//$$ // Netty 4.1.25 requires the zlib defaults when setting a size threshold.
 		//$$ ctx.pipeline().addLast(new HttpContentCompressor(6, 15, 8, 256));
 		//#endif
-		ctx.pipeline().addLast(new HttpConnectionHandler(selected));
+		ctx.pipeline().addLast(new HttpConnectionHandler(candidates));
 		ctx.pipeline().remove(HttpMuxChannelInitializer.SNIFFER);
 	}
 }

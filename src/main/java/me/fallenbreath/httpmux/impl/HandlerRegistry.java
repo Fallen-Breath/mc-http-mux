@@ -41,15 +41,16 @@ public class HandlerRegistry
 		return HANDLERS.isEmpty();
 	}
 
-	public static Registration findHandler(String method, String requestTarget)
+	public static List<Registration> findCandidates(String method, String requestTarget)
 	{
+		List<Registration> candidates = new ArrayList<>();
 		for (Registration entry : HANDLERS)
 		{
 			try
 			{
-				if (entry.handler.matches(method, requestTarget))
+				if (entry.handler.mayHandle(method, requestTarget))
 				{
-					return entry;
+					candidates.add(entry);
 				}
 			}
 			catch (RuntimeException e)
@@ -57,7 +58,7 @@ public class HandlerRegistry
 				HttpMuxMod.LOGGER.error("HTTP route matcher failed for " + entry.modId, e);
 			}
 		}
-		return null;
+		return candidates;
 	}
 
 	public static class Registration

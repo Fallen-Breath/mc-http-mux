@@ -28,16 +28,18 @@ import me.fallenbreath.httpmux.HttpMuxMod;
 import me.fallenbreath.httpmux.impl.HandlerRegistry.Registration;
 
 import java.util.Date;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 public class HttpConnectionHandler extends SimpleChannelInboundHandler<FullHttpRequest>
 {
-	private final Registration selected;
+	private final List<Registration> candidates;
 	private boolean responded;
 
-	public HttpConnectionHandler(Registration selected)
+	public HttpConnectionHandler(List<Registration> candidates)
 	{
-		this.selected = selected;
+		this.candidates = candidates;
 	}
 
 	@Override
@@ -55,15 +57,7 @@ public class HttpConnectionHandler extends SimpleChannelInboundHandler<FullHttpR
 		}
 		else
 		{
-			try
-			{
-				response = Objects.requireNonNull(this.selected.handler.handle(ctx.channel().remoteAddress(), request), "Missing HTTP response");
-			}
-			catch (Exception e)
-			{
-				HttpMuxMod.LOGGER.error("HTTP handler failed for " + this.selected.modId, e);
-				response = new DefaultFullHttpResponse(request.protocolVersion(), HttpResponseStatus.INTERNAL_SERVER_ERROR);
-			}
+			response = this.handleRequest(ctx, request);
 		}
 
 		response.headers().set(HttpHeaderNames.DATE, new Date());
@@ -73,10 +67,35 @@ public class HttpConnectionHandler extends SimpleChannelInboundHandler<FullHttpR
 		ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
 	}
 
+	private FullHttpResponse handleRequest(ChannelHandlerContext ctx, FullHttpRequest request)
+	{
+		for (Registration candidate : this.candidates)
+		{
+			try
+			{
+				FullHttpRequest candidateRequest = request.replace(request.content().duplicate().asReadOnly());
+				Optional<FullHttpResponse> response = Objects.requireNonNull(
+						candidate.handler.handle(ctx.channel().remoteAddress(), candidateRequest),
+						"Missing HTTP handler result"
+				);
+				if (response.isPresent())
+				{
+					return response.get();
+				}
+			}
+			catch (Exception e)
+			{
+				HttpMuxMod.LOGGER.error("HTTP handler failed for " + candidate.modId, e);
+				return new DefaultFullHttpResponse(request.protocolVersion(), HttpResponseStatus.INTERNAL_SERVER_ERROR);
+			}
+		}
+		return new DefaultFullHttpResponse(request.protocolVersion(), HttpResponseStatus.NOT_FOUND);
+	}
+
 	@Override
 	public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause)
 	{
-		HttpMuxMod.LOGGER.error("HTTP connection failed for " + this.selected.modId, cause);
+		HttpMuxMod.LOGGER.error("HTTP connection failed", cause);
 		ctx.close();
 	}
 }
