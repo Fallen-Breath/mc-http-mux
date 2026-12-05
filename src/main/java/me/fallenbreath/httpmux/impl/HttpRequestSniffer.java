@@ -126,7 +126,7 @@ public class HttpRequestSniffer extends ByteToMessageDecoder
 		ctx.pipeline().remove(HttpMuxChannelInitializer.SNIFFER_TIMEOUT);
 		ctx.pipeline().addLast(new ReadTimeoutHandler(10));
 		ctx.pipeline().addLast(new HttpServerCodec());
-		ctx.pipeline().addLast(new HttpObjectAggregator(8192));
+		ctx.pipeline().addLast(new HttpObjectAggregator(64 * 1024));
 		//#if MC >= 1.18
 		ctx.pipeline().addLast(new HttpContentCompressor(256, new CompressionOptions[]{}));
 		//#else
