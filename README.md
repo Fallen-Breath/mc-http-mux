@@ -31,6 +31,25 @@ For example, for Minecraft `1.21.10` on Fabric:
 modImplementation "me.fallenbreath:http-mux:0.3.0-mc1.21.10-fabric"
 ```
 
+Register an `HttpHandler` during mod initialization:
+
+```java
+HttpMux.register("my_mod", new HttpHandler() {
+    @Override
+    public boolean mayHandle(String method, String requestTarget) {
+        return "GET".equals(method) && "/hello".equals(requestTarget);
+    }
+
+    @Override
+    public Optional<FullHttpResponse> handle(SocketAddress remoteAddress, FullHttpRequest request) {
+        ByteBuf content = Unpooled.copiedBuffer("Hello from Minecraft!", StandardCharsets.UTF_8);
+        FullHttpResponse response = new DefaultFullHttpResponse(request.protocolVersion(), HttpResponseStatus.OK, content);
+        response.headers().set(HttpHeaderNames.CONTENT_TYPE, "text/plain; charset=UTF-8");
+        return Optional.of(response);
+    }
+});
+```
+
 ## Supported Versions
 
 Artifact version suffix: `-mc<mcVersion>-<platform>` for MC `< 26.1`, or the universal `-mc26.1.2` for MC `>= 26.1`
