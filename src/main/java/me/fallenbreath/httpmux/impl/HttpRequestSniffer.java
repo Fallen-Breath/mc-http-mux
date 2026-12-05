@@ -31,6 +31,7 @@ import me.fallenbreath.httpmux.HttpMuxMod;
 import me.fallenbreath.httpmux.impl.HandlerRegistry.Registration;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -43,6 +44,8 @@ import io.netty.handler.codec.compression.CompressionOptions;
 public class HttpRequestSniffer extends ByteToMessageDecoder
 {
 	private static final String[] METHODS = {"GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"};
+	private static final String[] REQUEST_PREFIXES = Arrays.stream(METHODS).map(method -> method + " ").toArray(String[]::new);
+	private static final int MAX_PREFIX_BYTES = 4;
 	private static final int MAX_LINE_BYTES = 4096;
 	private static final Pattern REQUEST_FIRST_LINE = Pattern.compile("(" + String.join("|", METHODS) + ") ([!-~]+) HTTP/1\\.[01]\r");
 
@@ -56,20 +59,17 @@ public class HttpRequestSniffer extends ByteToMessageDecoder
 
 	private static boolean matchesPrefix(ByteBuf input)
 	{
-		int length = Math.min(4, input.readableBytes());
-		for (String method : METHODS)
+		int length = Math.min(MAX_PREFIX_BYTES, input.readableBytes());
+		int start = input.readerIndex();
+		for (String prefix : REQUEST_PREFIXES)
 		{
+			int end = Math.min(length, prefix.length());
 			int i = 0;
-			while (i < length)
+			while (i < end && input.getByte(start + i) == prefix.charAt(i))
 			{
-				char expected = i == method.length() ? ' ' : method.charAt(i);
-				if (input.getByte(input.readerIndex() + i) != expected)
-				{
-					break;
-				}
 				i++;
 			}
-			if (i == length)
+			if (i == end)
 			{
 				return true;
 			}
@@ -80,7 +80,7 @@ public class HttpRequestSniffer extends ByteToMessageDecoder
 	@Override
 	protected void decode(ChannelHandlerContext ctx, ByteBuf input, List<Object> out)
 	{
-		if (this.scannedBytes < 4 && !matchesPrefix(input))
+		if (this.scannedBytes < MAX_PREFIX_BYTES && !matchesPrefix(input))
 		{
 			// Case 1: Not the HTTP request
 			this.restorer.restore(ctx);
