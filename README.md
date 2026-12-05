@@ -37,7 +37,7 @@ Register an `HttpHandler` during mod initialization:
 HttpMux.register("my_mod", new HttpHandler() {
     @Override
     public boolean mayHandle(String method, String requestTarget) {
-        return "GET".equals(method) && "/hello".equals(requestTarget);
+        return method.equals("GET") && requestTarget.equals("/hello");
     }
 
     @Override
