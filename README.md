@@ -21,7 +21,11 @@ repositories {
 }
 
 dependencies {
-    modImplementation "me.fallenbreath:http-mux:<version>-mc<mcVersion>-<platform>"
+    // MC < 26.1
+    modImplementation "me.fallenbreath:http-mux:0.4.0-mc<mcVersion>-<platform>"
+
+    // MC >= 26.1
+    implementation "me.fallenbreath:http-mux:0.4.0-mc<mcVersion>"
 }
 ```
 
